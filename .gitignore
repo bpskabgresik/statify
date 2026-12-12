@@ -1,0 +1,38 @@
+# ===== Rahasia & konfigurasi lokal =====
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# ===== Data pengguna / privasi =====
+# Dump database berisi nama, email, no. HP, hash password
+statify_fresh.sql
+database/*dump*.sql
+database/dummy_data.sql
+*.sql.gz
+*.sql.zip
+# Berkas pribadi / dokumen internal
+docs/*.pdf
+docs/*.docx
+# Upload pengguna & admin (flyer, tanda tangan pejabat)
+uploads/*
+!uploads/.htaccess
+!uploads/index.html
+# Cadangan
+*.bak
+*.backup
+*~
+
+# ===== Log & sistem =====
+*.log
+error_log
+.DS_Store
+Thumbs.db
+cgi-bin/
+
+# ===== Editor / dependensi =====
+.vscode/
+.idea/
+node_modules/
+vendor/
