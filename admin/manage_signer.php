@@ -3,7 +3,7 @@ require_once '../config/config.php';
 
 // Hanya admin (peran dicek ulang ke database)
 require_admin();
-ensure_officials_table($pdo);
+ensure_signers_table($pdo);
 
 // ---------------------------------------------------------------------------
 // Pesan singkat (flash) setelah aksi, supaya refresh halaman tidak mengulang aksi
@@ -15,15 +15,15 @@ function flash_set(string $type, string $msg): void
 
 function redirect_back(): void
 {
-    header('Location: manage_officials.php');
+    header('Location: manage_signers.php');
     exit;
 }
 
-/** Validasi kolom teks pejabat. Mengembalikan pesan error atau null jika valid. */
-function validate_official_fields(string $name, string $title, string $nip): ?string
+/** Validasi kolom teks penandatangan. Mengembalikan pesan error atau null jika valid. */
+function validate_signer_fields(string $name, string $title, string $nip): ?string
 {
     if (!preg_match('/^[\p{L}\p{N} .,\'\-]{3,150}$/u', $name)) {
-        return 'Nama pejabat 3-150 karakter (huruf, angka, spasi, titik, koma, tanda hubung).';
+        return 'Nama penandatangan 3-150 karakter (huruf, angka, spasi, titik, koma, tanda hubung).';
     }
     if (!preg_match('/^[\p{L}\p{N} .,\'\-\/()]{3,150}$/u', $title)) {
         return 'Jabatan 3-150 karakter, tidak boleh memuat simbol khusus.';
@@ -40,7 +40,7 @@ function validate_official_fields(string $name, string $title, string $nip): ?st
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_require_post();
     $action = $_POST['action'] ?? '';
-    $sig_dir_abs = APP_ROOT . '/' . OFFICIAL_UPLOAD_DIR;
+    $sig_dir_abs = APP_ROOT . '/' . SIGNER_UPLOAD_DIR;
 
     try {
         if ($action === 'add') {
@@ -48,29 +48,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $title = trim($_POST['position_title'] ?? '');
             $nip   = trim($_POST['nip'] ?? '');
 
-            if ($msg = validate_official_fields($name, $title, $nip)) {
+            if ($msg = validate_signer_fields($name, $title, $nip)) {
                 flash_set('error', $msg);
                 redirect_back();
             }
-            [$ok, $result] = save_uploaded_image($_FILES['signature'] ?? [], $sig_dir_abs, OFFICIAL_UPLOAD_DIR, 2097152, true);
+            [$ok, $result] = save_uploaded_image($_FILES['signature'] ?? [], $sig_dir_abs, SIGNER_UPLOAD_DIR, 2097152, true);
             if (!$ok) {
                 flash_set('error', 'Tanda tangan: ' . $result);
                 redirect_back();
             }
 
             $activate = !empty($_POST['make_active']);
-            $has_active = (int)$pdo->query('SELECT COUNT(*) FROM bps_officials WHERE is_active = 1')->fetchColumn() > 0;
+            $has_active = (int)$pdo->query('SELECT COUNT(*) FROM bps_signers WHERE is_active = 1')->fetchColumn() > 0;
 
             $pdo->beginTransaction();
-            $pdo->prepare('INSERT INTO bps_officials (full_name, position_title, nip, signature_path, is_active) VALUES (?, ?, ?, ?, 0)')
+            $pdo->prepare('INSERT INTO bps_signers (full_name, position_title, nip, signature_path, is_active) VALUES (?, ?, ?, ?, 0)')
                 ->execute([$name, $title, $nip !== '' ? $nip : null, $result]);
             $new_id = (int)$pdo->lastInsertId();
             if ($activate || !$has_active) {
-                $pdo->exec('UPDATE bps_officials SET is_active = 0');
-                $pdo->prepare('UPDATE bps_officials SET is_active = 1 WHERE id = ?')->execute([$new_id]);
+                $pdo->exec('UPDATE bps_signers SET is_active = 0');
+                $pdo->prepare('UPDATE bps_signers SET is_active = 1 WHERE id = ?')->execute([$new_id]);
             }
             $pdo->commit();
-            flash_set('success', 'Pejabat berhasil ditambahkan' . (($activate || !$has_active) ? ' dan dijadikan penandatangan aktif.' : '.'));
+            flash_set('success', 'Penandatangan berhasil ditambahkan' . (($activate || !$has_active) ? ' dan dijadikan penandatangan aktif.' : '.'));
 
         } elseif ($action === 'update') {
             $id    = (int)($_POST['id'] ?? 0);
@@ -78,14 +78,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $title = trim($_POST['position_title'] ?? '');
             $nip   = trim($_POST['nip'] ?? '');
 
-            $stmt = $pdo->prepare('SELECT * FROM bps_officials WHERE id = ?');
+            $stmt = $pdo->prepare('SELECT * FROM bps_signers WHERE id = ?');
             $stmt->execute([$id]);
             $current = $stmt->fetch();
             if (!$current) {
-                flash_set('error', 'Data pejabat tidak ditemukan.');
+                flash_set('error', 'Data penandatangan tidak ditemukan.');
                 redirect_back();
             }
-            if ($msg = validate_official_fields($name, $title, $nip)) {
+            if ($msg = validate_signer_fields($name, $title, $nip)) {
                 flash_set('error', $msg);
                 redirect_back();
             }
@@ -94,7 +94,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $replaced = false;
             $has_file = isset($_FILES['signature']) && ($_FILES['signature']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
             if ($has_file) {
-                [$ok, $result] = save_uploaded_image($_FILES['signature'], $sig_dir_abs, OFFICIAL_UPLOAD_DIR, 2097152, true);
+                [$ok, $result] = save_uploaded_image($_FILES['signature'], $sig_dir_abs, SIGNER_UPLOAD_DIR, 2097152, true);
                 if (!$ok) {
                     flash_set('error', 'Tanda tangan: ' . $result);
                     redirect_back();
@@ -103,40 +103,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $replaced = true;
             }
 
-            $pdo->prepare('UPDATE bps_officials SET full_name = ?, position_title = ?, nip = ?, signature_path = ? WHERE id = ?')
+            $pdo->prepare('UPDATE bps_signers SET full_name = ?, position_title = ?, nip = ?, signature_path = ? WHERE id = ?')
                 ->execute([$name, $title, $nip !== '' ? $nip : null, $new_sig, $id]);
             if ($replaced) {
-                delete_official_signature_file($current['signature_path']); // hapus file lama
+                delete_signer_signature_file($current['signature_path']); // hapus file lama
             }
-            flash_set('success', 'Data pejabat berhasil diperbarui.');
+            flash_set('success', 'Data penandatangan berhasil diperbarui.');
 
         } elseif ($action === 'activate') {
             $id = (int)($_POST['id'] ?? 0);
-            $stmt = $pdo->prepare('SELECT id FROM bps_officials WHERE id = ?');
+            $stmt = $pdo->prepare('SELECT id FROM bps_signers WHERE id = ?');
             $stmt->execute([$id]);
             if (!$stmt->fetch()) {
-                flash_set('error', 'Data pejabat tidak ditemukan.');
+                flash_set('error', 'Data penandatangan tidak ditemukan.');
                 redirect_back();
             }
             $pdo->beginTransaction();
-            $pdo->exec('UPDATE bps_officials SET is_active = 0');
-            $pdo->prepare('UPDATE bps_officials SET is_active = 1 WHERE id = ?')->execute([$id]);
+            $pdo->exec('UPDATE bps_signers SET is_active = 0');
+            $pdo->prepare('UPDATE bps_signers SET is_active = 1 WHERE id = ?')->execute([$id]);
             $pdo->commit();
             flash_set('success', 'Penandatangan sertifikat berhasil diganti. Sertifikat berikutnya otomatis memakai pejabat ini.');
 
         } elseif ($action === 'delete') {
             $id = (int)($_POST['id'] ?? 0);
-            $stmt = $pdo->prepare('SELECT * FROM bps_officials WHERE id = ?');
+            $stmt = $pdo->prepare('SELECT * FROM bps_signers WHERE id = ?');
             $stmt->execute([$id]);
             $row = $stmt->fetch();
             if (!$row) {
-                flash_set('error', 'Data pejabat tidak ditemukan.');
+                flash_set('error', 'Data penandatangan tidak ditemukan.');
             } elseif ((int)$row['is_active'] === 1) {
-                flash_set('error', 'Pejabat aktif tidak dapat dihapus. Aktifkan pejabat lain terlebih dahulu.');
+                flash_set('error', 'Penandatangan aktif tidak dapat dihapus. Aktifkan penandatangan lain terlebih dahulu.');
             } else {
-                $pdo->prepare('DELETE FROM bps_officials WHERE id = ?')->execute([$id]);
-                delete_official_signature_file($row['signature_path']);
-                flash_set('success', 'Pejabat berhasil dihapus.');
+                $pdo->prepare('DELETE FROM bps_signers WHERE id = ?')->execute([$id]);
+                delete_signer_signature_file($row['signature_path']);
+                flash_set('success', 'Penandatangan berhasil dihapus.');
             }
         } else {
             flash_set('error', 'Aksi tidak dikenal.');
@@ -145,7 +145,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
         }
-        error_log('[Statify] manage_officials: ' . $e->getMessage());
+        error_log('[Statify] manage_signers: ' . $e->getMessage());
         flash_set('error', 'Terjadi kesalahan sistem. Silakan coba lagi.');
     }
     redirect_back();
@@ -157,10 +157,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $flash = $_SESSION['flash'] ?? null;
 unset($_SESSION['flash']);
 
-$officials = $pdo->query('SELECT * FROM bps_officials ORDER BY is_active DESC, id DESC')->fetchAll();
+$signers = $pdo->query('SELECT * FROM bps_signers ORDER BY is_active DESC, id DESC')->fetchAll();
 $active = null;
-foreach ($officials as $o) {
-    if ((int)$o['is_active'] === 1) { $active = $o; break; }
+foreach ($signers as $s) {
+    if ((int)$s['is_active'] === 1) { $active = $s; break; }
 }
 ?>
 <!DOCTYPE html>
@@ -168,7 +168,7 @@ foreach ($officials as $o) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kelola Pejabat BPS - Admin Dashboard</title>
+    <title>Kelola Penandatangan BPS - Admin Dashboard</title>
     <link rel="stylesheet" href="../assets/css/style.css">
     <link rel="icon" href="../assets/img/logo1.png">
     <style>
@@ -224,12 +224,23 @@ foreach ($officials as $o) {
     <main class="main-content">
         <div class="dashboard-header">
             <div class="welcome-text">
-                <h2>Kelola <span>Pejabat BPS</span></h2>
-                <p style="color:#333;">Atur nama dan tanda tangan pejabat yang menandatangani sertifikat. Perubahan langsung dipakai pada pembuatan sertifikat otomatis.</p>
+                <h2>Kelola <span>Penandatangan BPS</span></h2>
+                <p style="color:#333;">Atur nama dan tanda tangan penandatangan yang menandatangani sertifikat. Perubahan langsung dipakai pada pembuatan sertifikat otomatis.</p>
             </div>
             <div class="user-profile">
                 <a href="admin_profile.php" class="admin-profile-link" title="Admin Profile">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><path d="M248 8C111 8 0 119 0 256s111 248 248 248 248-111 248-248S385 8 248 8zm0 96c48.6 0 88 39.4 88 88s-39.4 88-88 88-88-39.4-88-88 39.4-88 88-88zm0 344c-58.7 0-111.3-26.6-146.5-68.2 18.8-35.4 55.6-59.8 98.5-59.8 2.4 0 4.8.4 7.1 1.1 13 4.2 26.6 6.9 40.9 6.9 14.3 0 28-2.7 40.9-6.9 2.3-.7 4.7-1.1 7.1-1.1 42.9 0 79.7 24.4 98.5 59.8C359.3 421.4 306.7 448 248 448z"/></svg>
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><path d="M248 8C111 8 0 119 0 256s111 248 248 248 248-111 248-248S385 8 248 8zm0 96c48.6 0 88 39.4 88 88s-39.4 88-88 88-88-39.4-88-88 39.4-88 88-88zm0 344c-58.7 0-111.3-26.6-146.5-68.2 18.8-35.4 55.6-59. eight:79.7; padding: .5rem .75rem; border: none; border-radius: .25rem; cursor: pointer; }
+        .off-btn:hover { background: #0056B3; }
+        .off-btn.primary { background: #007bff; }
+        .off-btn.primary:hover { background: #0056B3; }
+    </style>
+</head>
+<body>
+
+<div class="admin-wrapper">
+    <?php include 'includes/sidebar.php'; ?>
+
+    <main class="main-content">
                 </a>
             </div>
         </div>
@@ -241,7 +252,7 @@ foreach ($officials as $o) {
         <div class="off-grid">
             <!-- Form tambah pejabat -->
             <section class="off-card">
-                <h3>Tambah Pejabat Baru</h3>
+                <h3>Tambah Penandatangan Baru</h3>
                 <p class="hint">Unggah tanda tangan berformat PNG dengan latar transparan agar menyatu dengan sertifikat. Maks. 2 MB.</p>
                 <form method="POST" enctype="multipart/form-data" autocomplete="off">
                     <?php echo csrf_field(); ?>
@@ -272,7 +283,7 @@ foreach ($officials as $o) {
             <section class="off-card">
                 <h3>Pratinjau Penandatangan Aktif</h3>
                 <p class="hint">Seperti inilah blok tanda tangan yang muncul di sertifikat peserta.</p>
-                <?php if ($active && official_signature_is_safe($active['signature_path'])): ?>
+                <?php if ($active && signer_signature_is_safe($active['signature_path'])): ?>
                     <div class="sig-preview">
                         <div class="sp-title"><?php echo e($active['position_title']); ?></div>
                         <img src="../<?php echo e($active['signature_path']); ?>" alt="Tanda tangan">
@@ -289,33 +300,33 @@ foreach ($officials as $o) {
 
         <h3 style="margin-top:28px; color:#0f2b46;">Daftar Pejabat</h3>
         <div class="off-list">
-            <?php foreach ($officials as $o): $is_active = (int)$o['is_active'] === 1; ?>
+            <?php foreach ($signers as $s): $is_active = (int)$s['is_active'] === 1; ?>
                 <div class="off-item <?php echo $is_active ? 'is-active' : ''; ?>">
                     <div class="thumb">
-                        <?php if (official_signature_is_safe($o['signature_path'])): ?>
-                            <img src="../<?php echo e($o['signature_path']); ?>" alt="Tanda tangan <?php echo e($o['full_name']); ?>">
+                        <?php if (signer_signature_is_safe($s['signature_path'])): ?>
+                            <img src="../<?php echo e($s['signature_path']); ?>" alt="Tanda tangan <?php echo e($s['full_name']); ?>">
                         <?php else: ?>
                             <span style="color:#aaa;font-size:.8rem;">Tidak ada gambar</span>
                         <?php endif; ?>
                     </div>
                     <div>
-                        <h4><?php echo e($o['full_name']); ?><?php if ($is_active): ?><span class="badge-active">Aktif</span><?php endif; ?></h4>
-                        <div class="meta"><?php echo e($o['position_title']); ?></div>
-                        <?php if (!empty($o['nip'])): ?><div class="meta">NIP. <?php echo e($o['nip']); ?></div><?php endif; ?>
+                        <h4><?php echo e($s['full_name']); ?><?php if ($is_active): ?><span class="badge-active">Aktif</span><?php endif; ?></h4>
+                        <div class="meta"><?php echo e($s['position_title']); ?></div>
+                        <?php if (!empty($s['nip'])): ?><div class="meta">NIP. <?php echo e($s['nip']); ?></div><?php endif; ?>
                     </div>
                     <div class="off-actions">
                         <?php if (!$is_active): ?>
                             <form method="POST">
                                 <?php echo csrf_field(); ?>
                                 <input type="hidden" name="action" value="activate">
-                                <input type="hidden" name="id" value="<?php echo (int)$o['id']; ?>">
+                                <input type="hidden" name="id" value="<?php echo (int)$s['id']; ?>">
                                 <button type="submit" class="off-btn success" onclick="return confirm('Jadikan pejabat ini penandatangan sertifikat?')">Jadikan Aktif</button>
                             </form>
                             <form method="POST">
                                 <?php echo csrf_field(); ?>
                                 <input type="hidden" name="action" value="delete">
-                                <input type="hidden" name="id" value="<?php echo (int)$o['id']; ?>">
-                                <button type="submit" class="off-btn danger" onclick="return confirm('Hapus pejabat ini beserta file tanda tangannya?')">Hapus</button>
+                                <input type="hidden" name="id" value="<?php echo (int)$s['id']; ?>">
+                                <button type="submit" class="off-btn danger" onclick="return confirm('Hapus penandatangan ini beserta file tanda tangannya?')">Hapus</button>
                             </form>
                         <?php endif; ?>
                     </div>
@@ -326,18 +337,18 @@ foreach ($officials as $o) {
                             <form method="POST" enctype="multipart/form-data" autocomplete="off">
                                 <?php echo csrf_field(); ?>
                                 <input type="hidden" name="action" value="update">
-                                <input type="hidden" name="id" value="<?php echo (int)$o['id']; ?>">
+                                <input type="hidden" name="id" value="<?php echo (int)$s['id']; ?>">
                                 <div class="off-field">
                                     <label>Nama Lengkap</label>
-                                    <input type="text" name="full_name" maxlength="150" required value="<?php echo e($o['full_name']); ?>">
+                                    <input type="text" name="full_name" maxlength="150" required value="<?php echo e($s['full_name']); ?>">
                                 </div>
                                 <div class="off-field">
                                     <label>Jabatan</label>
-                                    <input type="text" name="position_title" maxlength="150" required value="<?php echo e($o['position_title']); ?>">
+                                    <input type="text" name="position_title" maxlength="150" required value="<?php echo e($s['position_title']); ?>">
                                 </div>
                                 <div class="off-field">
                                     <label>NIP (opsional)</label>
-                                    <input type="text" name="nip" maxlength="30" inputmode="numeric" value="<?php echo e($o['nip']); ?>">
+                                    <input type="text" name="nip" maxlength="30" inputmode="numeric" value="<?php echo e($s['nip']); ?>">
                                 </div>
                                 <div class="off-field">
                                     <label>Ganti Tanda Tangan (kosongkan jika tidak diganti)</label>
