@@ -21,6 +21,6 @@ CREATE TABLE IF NOT EXISTS login_attempts (
   INDEX idx_user_time (username, attempted_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-INSERT INTO bps_officials (full_name, position_title, signature_path, is_active)
+INSERT INTO bps_signer (full_name, position_title, signature_path, is_active)
 SELECT 'Bahrul Ulum S.Si., M.M.', 'Kepala BPS Kabupaten Gresik', 'assets/img/ttd.png', 1
 WHERE NOT EXISTS (SELECT 1 FROM bps_officials);
