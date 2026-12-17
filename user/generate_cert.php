@@ -66,8 +66,8 @@ if ($data['status'] !== 'active') { // Changed from 'past' to 'active' based on 
 
 // Final Certificate Number Priority: Custom Event Number OR Default Generated Code
 // Pejabat penandatangan aktif (diatur admin di panel "Kelola Pejabat BPS")
-$official = get_active_official($pdo);
-$sig_is_legacy = ($official['signature_path'] === OFFICIAL_DEFAULT_SIGNATURE);
+$signer = get_active_signer($pdo);
+$sig_is_legacy = ($signer['signature_path'] === SIGNER_DEFAULT_SIGNATURE);
 $sig_style = $sig_is_legacy
     ? 'width: 250px; height: 200px; transform: translate(-25px)'
     : 'height: 130px; max-width: 260px; object-fit: contain; margin: -15px 0';
@@ -453,19 +453,19 @@ $cert_no = !empty($data['event_number']) ? $data['event_number'] : ($data['certi
 
     <!-- Signature Section -->
     <div class="cert-footer">
-        <p class="signer-title"><?php echo e($official['position_title']); ?></p>
+        <p class="signer-title"><?php echo e($signer['position_title']); ?></p>
         <div class="signature-box">
             <!-- Simulated Stamp -->
             <img src="../assets/img/stempel.png" alt="Stempel" id="stempel" style="transform: translate(px)">
             
             <!-- Simulated Signature -->
             <div class="signature-text">
-                <img src="../<?php echo e($official['signature_path']); ?>" alt="Tanda Tangan" style="<?php echo $sig_style; ?>">
+                <img src="../<?php echo e($signer['signature_path']); ?>" alt="Tanda Tangan" style="<?php echo $sig_style; ?>">
             </div>
 
-            <p class="signer-name"><?php echo e($official['full_name']); ?></p>
-            <?php if (!empty($official['nip'])): ?>
-            <p style="font-size: 14px; color: #000; margin-top: 4px;">NIP. <?php echo e($official['nip']); ?></p>
+            <p class="signer-name"><?php echo e($signer['full_name']); ?></p>
+            <?php if (!empty($signer['nip'])): ?>
+            <p style="font-size: 14px; color: #000; margin-top: 4px;">NIP. <?php echo e($signer['nip']); ?></p>
             <?php endif; ?>
         </div>
     </div>
