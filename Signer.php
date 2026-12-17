@@ -1,5 +1,5 @@
 <?php
-// config/signers.php
+// config/signer.php
 // ---------------------------------------------------------------------------
 // Data penandatangan sertifikat BPS.
 // Satu penandatangan berstatus "aktif" -> otomatis dipakai oleh sertifikat
@@ -15,7 +15,7 @@ const SIGNER_UPLOAD_DIR        = 'uploads/signers';
 /** Buat tabel bila belum ada, dan isi data awal (penandatangan lama) bila masih kosong. */
 function ensure_signers_table(PDO $pdo): void
 {
-    $pdo->exec("CREATE TABLE IF NOT EXISTS bps_signers (
+    $pdo->exec("CREATE TABLE IF NOT EXISTS bps_signer (
         id INT AUTO_INCREMENT PRIMARY KEY,
         full_name VARCHAR(150) NOT NULL,
         position_title VARCHAR(150) NOT NULL DEFAULT 'Plt Kepala BPS Kabupaten Gresik',
